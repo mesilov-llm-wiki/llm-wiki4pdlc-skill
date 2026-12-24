@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-24
+
 ### Changed
 
 - **Несовместимое изменение.** Набор стал надстройкой над
@@ -11,10 +13,12 @@
   `wiki-audit` — и команды `bin/wiki-pdlc/{doctor,lint,status,trace,update}`.
   Навыки `wiki-query`, `wiki-ingest`, `wiki-research`, `wiki-update`, `wiki-lint`,
   общий контракт, глоссарий, правила письма, raw, метаданные OKF и команды
-  `bin/wiki/*` приходят из базового набора вместе с его наработками до 0.4.2:
+  `bin/wiki/*` приходят из базового набора вместе с его наработками до 0.4.3:
   режим OKF 0.3, `okf-lint`, `okf-scan`, `meta-lint`, `migrate`, порядок чтения.
   Новый навык `wiki-pdlc` описывает, чем правила PDLC дополняют каждую базовую
   процедуру: слои, линзы, метастраницы, решения и трассировку.
+  Метастраница, которая ссылается на источники из `raw/`, перечисляет их
+  в `sources`.
   ([#30](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/30), [#31](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/31)).
 
 - Установщик требует базовый набор и останавливается до записи, если его нет,
@@ -82,7 +86,10 @@
 - Установка поверх комплекта 0.1.0 отклоняется. Порядок перехода:
   `scripts/migrate.py --write`, установка llm-wiki-skill, установка надстройки
   с `--init-wiki`, правка схемы, перенос единиц raw, `bin/wiki/migrate --raw --write`,
-  проверки. Существующий профиль установщик надстройки сохраняет. ([#32](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/32)).
+  проверки. Существующий профиль установщик надстройки сохраняет.
+  Команда `bin/wiki/update` из 0.1.0 перейти на 0.2.0 не может: она
+  останавливается до записи с ошибкой `Неполный комплект:
+  skills/wiki-ingest/SKILL.md`. ([#32](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/32)).
 
 - Единицы raw из папок тем переносит в `raw/sources/` и `raw/research/`
   команда базового набора `bin/wiki/migrate --raw-layout`. Она умеет это
