@@ -9,3 +9,6 @@ Thumbs.db
 
 __pycache__/
 *.py[cod]
+
+# Base kit fetched by the test suite
+/tests/.cache/

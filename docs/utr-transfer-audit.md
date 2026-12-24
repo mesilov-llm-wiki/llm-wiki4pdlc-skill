@@ -45,7 +45,7 @@
 
 Полный текст источника и правила его применения теперь разделены.
 Целостность исходника проверяется по SHA-256; отступления wiki видны
-в [writing.md](../skills/wiki-query/references/writing.md).
+в [writing.md](https://github.com/mesilov-llm-wiki/llm-wiki-skill/blob/main/skills/wiki-query/references/writing.md) базового набора llm-wiki-skill.
 Текст исходного SKILL.md сохранён как SKILL.source.md; имя изменено для размещения
 в справочных ресурсах. Исходное имя и локальный путь записаны в manifest.
 Это восстановление навыка и примеров, а не перенос официального текста раздела ГОСТа.

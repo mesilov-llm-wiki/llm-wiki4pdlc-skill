@@ -2,6 +2,77 @@
 
 ## Unreleased
 
+### Changed
+
+- **Несовместимое изменение.** Набор стал надстройкой над
+  [llm-wiki-skill](https://github.com/mesilov-llm-wiki/llm-wiki-skill) и больше
+  не содержит его копии. Базовый набор версии 0.4.2 или новее ставится
+  в проект первым; надстройка добавляет три навыка — `wiki-pdlc`, `wiki-decide`,
+  `wiki-audit` — и команды `bin/wiki-pdlc/{doctor,lint,status,trace,update}`.
+  Навыки `wiki-query`, `wiki-ingest`, `wiki-research`, `wiki-update`, `wiki-lint`,
+  общий контракт, глоссарий, правила письма, raw, метаданные OKF и команды
+  `bin/wiki/*` приходят из базового набора вместе с его наработками до 0.4.2:
+  режим OKF 0.3, `okf-lint`, `okf-scan`, `meta-lint`, `migrate`, порядок чтения.
+  Новый навык `wiki-pdlc` описывает, чем правила PDLC дополняют каждую базовую
+  процедуру: слои, линзы, метастраницы, решения и трассировку.
+  ([#30](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/30), [#31](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/31)).
+
+- Установщик требует базовый набор и останавливается до записи, если его нет,
+  он старее 0.4.2, его manifest относится к другому репозиторию или в проекте
+  стоит комплект 0.1.0. Он копирует только файлы надстройки, ведёт отдельный
+  manifest `wiki-pdlc-version.json` и не меняет файлы базового набора.
+  `--init-wiki` добавляет `wiki.config.json` и раздел «Расширение PDLC»
+  в существующую `knowledge/SCHEMA.md`; начальный корпус создаёт базовый набор.
+  Слои и метастраницы появляются с первым содержимым, пустые заготовки не
+  создаются. Выбор агента убран: ссылки `.claude/skills/` повторяют выбор,
+  сделанный при установке базового набора. ([#31](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/31)).
+
+- `bin/wiki-pdlc/update` обновляет только надстройку и отклоняет до записи
+  revision, которой нужен более новый базовый набор. `bin/wiki-pdlc/doctor`
+  дополнительно проверяет базовый набор и его версию (`base.kit`) и раздел
+  схемы (`schema.extension`). `bin/wiki-pdlc/lint` и `status` проверяют и
+  считают только решения, домены, представления и карты трассировки;
+  ссылки, глоссарий, журнал, raw и метаданные проверяют команды `bin/wiki/*`.
+  ([#31](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/31)).
+
+- Профиль `wiki.config.json` содержит только поля надстройки: `corpus_root`,
+  `openspec_root`, `layers`, `documents` (`synthesis`, `assumptions`,
+  `open_questions`), `views`, `decision_name_pattern`, `decision_statuses`.
+  Корпус — каталог с соседними `raw/` и `knowledge/`. ([#31](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/31)).
+
+### Removed
+
+- **Несовместимое изменение.** Навык `wiki-merge`: объединение и разделение
+  страниц выполняет `wiki-update` базового набора, правила PDLC для них
+  перенесены в `wiki-pdlc`. ([#30](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/30), [#31](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/31)).
+
+- **Несовместимое изменение.** Собственные копии `bin/wiki/*`, `scripts/update.py`,
+  общего контракта, `utr-source` и начального корпуса `templates/wiki/{raw,knowledge}`.
+  Вместе с ними удалены: дерево `raw/<категория>/<тема>/…` и поле `raw_categories`
+  (раскладку `raw/sources/YYYY-MM-DD-slug/` и `raw/research/YYYY-MM-DD-slug/`
+  задаёт базовый набор), собственная проверка формы OKF v0.2, `lint --fix`
+  с сортировкой глоссария, проверка обновлений в начале сессии, меню выбора
+  агента и флаги `--agent`, `--claude`. ([#31](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/31)).
+
+- **Несовместимое изменение.** Поля профиля `raw_root`, `knowledge_root`,
+  `raw_categories`, `scan_files`, `glossary_sort`, `project_name`, `context`,
+  `language` и ключи `documents.{schema,index,glossary,log}`. Каждое удалённое
+  поле даёт ошибку, которая называет замену; молчаливой подстановки нет.
+  ([#31](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/31)).
+
+### Migration
+
+- Установка поверх комплекта 0.1.0 отклоняется. До появления команды перехода
+  ([#32](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/32)) переход выполняется вручную: удалить файлы прежнего комплекта по его
+  `skill-version.json`, установить llm-wiki-skill, затем надстройку; привести
+  профиль к новым полям; перенести единицы raw из тематических папок в
+  `raw/sources/` и `raw/research/`. Автоматический перенос тематических папок
+  запрошен в базовом наборе:
+  [llm-wiki-skill#86](https://github.com/mesilov-llm-wiki/llm-wiki-skill/issues/86).
+  Общая точка расширения в контракте базового набора —
+  [llm-wiki-skill#85](https://github.com/mesilov-llm-wiki/llm-wiki-skill/issues/85);
+  до её появления правила надстройки подключаются разделом схемы.
+
 ## 0.1.0 - 2026-10-09
 
 ### Added
