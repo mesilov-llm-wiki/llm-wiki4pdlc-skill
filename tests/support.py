@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE_URL = 'https://github.com/mesilov-llm-wiki/llm-wiki-skill.git'
-BASE_REF = os.environ.get('WIKI_BASE_REF') or 'v0.4.2'
+BASE_REF = os.environ.get('WIKI_BASE_REF') or 'v0.4.3'
 LEGACY_URL = 'https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill.git'
 LEGACY_TAG = '0.1.0'
 CACHE = ROOT / 'tests/.cache'

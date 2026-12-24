@@ -6,7 +6,7 @@
 
 - **Несовместимое изменение.** Набор стал надстройкой над
   [llm-wiki-skill](https://github.com/mesilov-llm-wiki/llm-wiki-skill) и больше
-  не содержит его копии. Базовый набор версии 0.4.2 или новее ставится
+  не содержит его копии. Базовый набор версии 0.4.3 или новее ставится
   в проект первым; надстройка добавляет три навыка — `wiki-pdlc`, `wiki-decide`,
   `wiki-audit` — и команды `bin/wiki-pdlc/{doctor,lint,status,trace,update}`.
   Навыки `wiki-query`, `wiki-ingest`, `wiki-research`, `wiki-update`, `wiki-lint`,
@@ -18,7 +18,7 @@
   ([#30](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/30), [#31](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/31)).
 
 - Установщик требует базовый набор и останавливается до записи, если его нет,
-  он старее 0.4.2, его manifest относится к другому репозиторию или в проекте
+  он старее 0.4.3, его manifest относится к другому репозиторию или в проекте
   стоит комплект 0.1.0. Он копирует только файлы надстройки, ведёт отдельный
   manifest `wiki-pdlc-version.json` и не меняет файлы базового набора.
   `--init-wiki` добавляет раздел «Расширение PDLC» в существующую
@@ -84,9 +84,11 @@
   с `--init-wiki`, правка схемы, перенос единиц raw, `bin/wiki/migrate --raw --write`,
   проверки. Существующий профиль установщик надстройки сохраняет. ([#32](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/32)).
 
-- Единицы raw из папок тем переносятся в `raw/sources/` и `raw/research/`
-  вручную, пока базовый набор не умеет этого сам:
-  [llm-wiki-skill#86](https://github.com/mesilov-llm-wiki/llm-wiki-skill/issues/86).
+- Единицы raw из папок тем переносит в `raw/sources/` и `raw/research/`
+  команда базового набора `bin/wiki/migrate --raw-layout`. Она умеет это
+  с версии 0.4.3
+  ([llm-wiki-skill#86](https://github.com/mesilov-llm-wiki/llm-wiki-skill/issues/86)),
+  поэтому минимальная версия базового набора — 0.4.3.
   Единицам `raw/sources/` нужно поле `x-llmwiki-retrieved`.
   Общая точка расширения в контракте базового набора —
   [llm-wiki-skill#85](https://github.com/mesilov-llm-wiki/llm-wiki-skill/issues/85);

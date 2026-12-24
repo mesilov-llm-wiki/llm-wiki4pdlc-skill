@@ -28,7 +28,6 @@ OLD_SKILLS = ('wiki-audit', 'wiki-decide', 'wiki-ingest', 'wiki-lint', 'wiki-mer
 OLD_CLI = ('bin', 'wiki')
 BACKUPS = '.wiki-kit-backups'
 BASE_URL = 'https://github.com/mesilov-llm-wiki/llm-wiki-skill'
-RAW_ISSUE = 'https://github.com/mesilov-llm-wiki/llm-wiki-skill/issues/86'
 UNIT = re.compile(r'\d{4}-\d{2}-\d{2}-.+')
 # Fields whose values the project may want to keep in its own instructions.
 PROJECT_FIELDS = ('project_name', 'context', 'language')
@@ -300,8 +299,7 @@ def report(root: Path, plan: dict | None, profile: dict | None, units: list[str]
         manual.extend(profile['manual'])
     if units:
         print(f'Единицы raw в папках тем: {len(units)}. Примеры: ' + ', '.join(units[:3]))
-        manual.append('перенесите единицы raw из папок тем в raw/sources/ и raw/research/ и исправьте '
-                      f'ссылки на них; автоматический перенос — {RAW_ISSUE}')
+        print('  Их перенесёт команда базового набора bin/wiki/migrate --raw-layout: шаг 3 ниже.')
     if schema:
         numbers = ', '.join(map(str, schema[:12])) + (' …' if len(schema) > 12 else '')
         print(f'knowledge/SCHEMA.md описывает прежнюю раскладку или профиль: строки {numbers}.')
@@ -345,9 +343,11 @@ def main(argv=None) -> int:
         print(f'  1. Установите llm-wiki-skill ({BASE_URL}): python3 scripts/install.py {root}'
               + (' --agent claude' if claude else '') + ' — из его checkout.')
         print(f'  2. Установите надстройку: python3 scripts/install.py {root} --init-wiki — из этого checkout.')
-        print('  3. Переведите корпус командами базового набора: bin/wiki/migrate --raw, затем '
+        print('  3. Перенесите единицы raw из папок тем командой базового набора: bin/wiki/migrate --raw-layout, '
+              'затем bin/wiki/migrate --raw-layout --write.')
+        print('  4. Переведите корпус на OKF командами базового набора: bin/wiki/migrate --raw, затем '
               'bin/wiki/migrate --raw --write.')
-        print('  4. Проверьте: bin/wiki/lint --dry-run, bin/wiki/raw-lint, bin/wiki/okf-lint, bin/wiki-pdlc/lint, '
+        print('  5. Проверьте: bin/wiki/lint --dry-run, bin/wiki/raw-lint, bin/wiki/okf-lint, bin/wiki-pdlc/lint, '
               'bin/wiki-pdlc/doctor.')
         print('Полный порядок и откат: docs/migration-0.2.0.md надстройки.')
         blocked = bool(profile and profile['new'] is None)

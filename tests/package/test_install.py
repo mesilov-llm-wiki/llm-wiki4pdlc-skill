@@ -79,8 +79,8 @@ class BaseRequirementTest(InstallCase):
     def test_old_foreign_and_incomplete_base_kit_is_refused(self):
         path = self.root / BASE_MANIFEST
         original = json.loads(path.read_text())
-        for change, fragment in (({'version': 'v0.4.1'}, 'ниже 0.4.2'),
-                                 ({'version': 'v0.4.2-rc1'}, 'ниже 0.4.2'),
+        for change, fragment in (({'version': 'v0.4.2'}, 'ниже 0.4.3'),
+                                 ({'version': 'v0.4.3-rc1'}, 'ниже 0.4.3'),
                                  ({'repository': 'someone/other-kit'}, 'someone/other-kit')):
             with self.subTest(change=change):
                 path.write_text(json.dumps({**original, **change}))

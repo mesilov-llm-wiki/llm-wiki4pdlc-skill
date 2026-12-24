@@ -58,7 +58,7 @@ class DoctorTest(PdlcCliTestCase):
     def test_base_kit_and_schema_section_are_reported(self):
         checks = self.report()
         self.assertIn(checks["base.kit"]["status"], ("ok", "warning"))
-        self.assertEqual(checks["base.kit"]["min_version"], "0.4.2")
+        self.assertEqual(checks["base.kit"]["min_version"], "0.4.3")
         self.assertEqual(checks["schema.extension"]["status"], "warning")
         self.assertIn("wiki-pdlc", checks["schema.extension"]["remedy"])
         self.write("knowledge/SCHEMA.md", "# Schema\n\n## Расширение PDLC\n\nСм. навык wiki-pdlc.\n")
@@ -67,7 +67,7 @@ class DoctorTest(PdlcCliTestCase):
     def test_old_foreign_and_missing_base_kit_are_errors(self):
         manifest = self.root / "skill-version.json"
         original = json.loads(manifest.read_text())
-        for change, fragment in (({"version": "v0.3.9"}, "ниже 0.4.2"),
+        for change, fragment in (({"version": "v0.4.2"}, "ниже 0.4.3"),
                                  ({"repository": "someone/other-kit"}, "someone/other-kit")):
             with self.subTest(change=change):
                 manifest.write_text(json.dumps({**original, **change}))
@@ -77,7 +77,7 @@ class DoctorTest(PdlcCliTestCase):
                 self.assertIn("remedy", checks["base.kit"])
         manifest.write_text(json.dumps({**original, "version": "unknown"}))
         self.assertEqual(self.report()["base.kit"]["status"], "warning")
-        manifest.write_text(json.dumps({**original, "version": "v0.4.2"}))
+        manifest.write_text(json.dumps({**original, "version": "v0.4.3"}))
         self.assertEqual(self.report()["base.kit"]["status"], "ok")
         manifest.unlink()
         checks = self.report(code=1)

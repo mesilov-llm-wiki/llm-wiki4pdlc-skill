@@ -292,16 +292,22 @@ class RealKitMigrationTest(MigrateCase):
                          '- [Выбор тарифа](decisions/2026-10-tariff.md) — предложение.\n')
 
     def flatten_raw(self):
-        """The manual step of the guide until llm-wiki-skill moves topic folders itself."""
-        for category, topic, unit in (('sources', 'pricing', '2026-10-01-vendor-page'),
-                                      ('research', 'market', '2026-10-02-competitors')):
-            (self.root / 'raw' / category / topic / unit).rename(self.root / 'raw' / category / unit)
-            (self.root / 'raw' / category / topic).rmdir()
-        page = self.root / 'knowledge/domains/pricing/tariffs.md'
-        page.write_text(page.read_text().replace('raw/sources/pricing/', 'raw/sources/')
-                        .replace('raw/research/market/', 'raw/research/'))
-        research = self.root / 'raw/research/2026-10-02-competitors/README.md'
-        research.write_text(research.read_text().replace('../../../sources/pricing/', '../../sources/'))
+        """Step 6 of the guide: the base kit lifts units out of topic folders."""
+        before = self.run_base('raw-lint')
+        self.assertIn('E_RAW_LAYOUT raw/sources/pricing', before.stdout)
+        moved = self.run_base('migrate', '--raw-layout', '--write')
+        self.assertEqual(moved.returncode, 0, moved.stdout + moved.stderr)
+        self.assertIn('Перенесено единиц: 2', moved.stdout)
+        self.assertFalse((self.root / 'raw/sources/pricing').exists())
+        self.assertFalse((self.root / 'raw/research/market').exists())
+        page = (self.root / 'knowledge/domains/pricing/tariffs.md').read_text()
+        self.assertIn('raw/sources/2026-10-01-vendor-page/README.md', page)
+        self.assertIn('raw/research/2026-10-02-competitors/README.md', page)
+        self.assertIn('../../sources/2026-10-01-vendor-page/README.md',
+                      (self.root / 'raw/research/2026-10-02-competitors/README.md').read_text())
+        after = self.run_base('raw-lint')
+        self.assertNotIn('E_RAW_LAYOUT', after.stdout)
+        self.assertIn('E_RAW_DATE raw/sources/2026-10-01-vendor-page/README.md', after.stdout)
         source = self.root / 'raw/sources/2026-10-01-vendor-page/README.md'
         source.write_text(source.read_text().replace(
             'type: Source material\n', 'type: Source material\nx-llmwiki-retrieved: "2026-10-01"\n'))
@@ -333,6 +339,7 @@ class RealKitMigrationTest(MigrateCase):
         self.assertEqual(plan.returncode, 0, plan.stdout + plan.stderr)
         self.assertEqual(snapshot(self.root), before)
         self.assertIn('Единицы raw в папках тем: 2', plan.stdout)
+        self.assertIn('bin/wiki/migrate --raw-layout --write', plan.stdout)
         self.assertIn('knowledge/SCHEMA.md описывает прежнюю раскладку', plan.stdout)
 
         written = self.migrate('--write')
