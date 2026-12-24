@@ -89,7 +89,10 @@ def installation_plan(root: Path, init_wiki: bool, managed):
         if not (root / SCHEMA).is_file():
             raise ValueError(f'нет {SCHEMA}: сначала создайте корпус установщиком llm-wiki-skill '
                              'с --init-wiki')
-        files.append((KIT / 'templates/wiki' / PROFILE, root / PROFILE))
+        # The profile is project data: an existing one is kept as it is.
+        check_destination(root / PROFILE, root)
+        if not (root / PROFILE).exists():
+            files.append((KIT / 'templates/wiki' / PROFILE, root / PROFILE))
         addition = schema_addition(root)
     copies = []
     for source, target in files:
@@ -171,6 +174,8 @@ def main():
             if not args.dry_run:
                 manifest_path.write_bytes(content)
         print(f'Файлов: {len(copies)}; ссылок: {len(links)}. Файлы базового набора не изменены.')
+        if args.init_wiki and not any(target == root / PROFILE for _source, target in copies):
+            print(f'Профиль сохранён: {PROFILE}; проверьте его командой {CLI}/doctor.')
         if not args.init_wiki and schema_addition(root):
             print(f'В {SCHEMA} нет раздела «Расширение PDLC»: базовые навыки не узнают о правилах '
                   'надстройки. Добавьте его флагом --init-wiki или вручную из '

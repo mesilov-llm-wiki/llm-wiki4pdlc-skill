@@ -106,9 +106,9 @@ python3 scripts/install.py /path/to/project --init-wiki
 создаются такие же относительные ссылки в `.claude/skills/`; отдельного
 выбора агента нет.
 
-`--init-wiki` добавляет `wiki.config.json` и раздел «Расширение PDLC» в
-`knowledge/SCHEMA.md`. Существующий текст схемы сохраняется; повторный
-запуск раздел не дублирует. Без `--init-wiki` корпус не меняется, а
+`--init-wiki` добавляет раздел «Расширение PDLC» в `knowledge/SCHEMA.md` и
+`wiki.config.json`, если профиля ещё нет. Существующие профиль и текст схемы
+сохраняются; повторный запуск раздел не дублирует. Без `--init-wiki` корпус не меняется, а
 установщик сообщает, что раздела в схеме нет.
 
 Установщик останавливается до записи, если:
@@ -235,11 +235,24 @@ runtime; смысл проверяет агент. Коды `lint`: 0 — без
   `glossary_sort`, `project_name`, `context`, `language` и имена схемы, индекса,
   глоссария и журнала. Каждое удалённое поле даёт ошибку с названием замены.
 
-Установщик не ставит надстройку поверх комплекта 0.1.0. Полный перечень
-изменений — в [CHANGELOG.md](CHANGELOG.md). Команда и пошаговый порядок
-перехода готовятся в
-[#32](https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill/issues/32);
-перенос тематических папок raw — в
+Установщик не ставит надстройку поверх комплекта 0.1.0. Сначала снимите
+прежний комплект командой из checkout надстройки:
+
+```bash
+python3 scripts/migrate.py /path/to/project
+python3 scripts/migrate.py /path/to/project --write
+```
+
+Без `--write` она показывает план. С `--write` удаляет файлы прежнего
+комплекта по его manifest, сохраняет изменённые вами файлы, прежний manifest
+и профиль в `.wiki-kit-backups/<id>/` и переводит `wiki.config.json` на новые
+поля. `raw/` и `knowledge/` она не меняет: корпус переводят команды базового
+набора.
+
+Все шаги, ручные действия и откат описаны в
+[руководстве по переходу](docs/migration-0.2.0.md); перечень изменений —
+в [CHANGELOG.md](CHANGELOG.md). Единицы raw из папок тем пока переносятся
+вручную: автоматический перенос запрошен в
 [llm-wiki-skill#86](https://github.com/mesilov-llm-wiki/llm-wiki-skill/issues/86).
 
 ## Разработка
@@ -254,7 +267,8 @@ WIKI_BASE_KIT=/path/to/llm-wiki-skill python3 -m unittest discover -s tests -t .
 ```
 
 `WIKI_BASE_REF` выбирает другой тег или ветку, `WIKI_BASE_KIT` — локальный
-checkout без обращения к сети. Командам базового набора `raw-lint`, `okf-lint`
+checkout без обращения к сети. Тесты перехода так же берут комплект 0.1.0:
+по тегу `0.1.0` либо из `WIKI_LEGACY_KIT`. Командам базового набора `raw-lint`, `okf-lint`
 и `meta-lint` нужен PyYAML из его `bin/wiki/requirements.txt`.
 Установку проверяют только на временном проекте.
 См. [происхождение](docs/provenance.md).

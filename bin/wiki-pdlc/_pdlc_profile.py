@@ -12,13 +12,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from _pdlc_base import load_core
+from _pdlc_fields import ALLOWED, PROFILE, REMOVED, REMOVED_DOCUMENTS
 
 core = load_core()
 WikiError = core.WikiError
 is_within = core.is_within
 relative_path = core.relative_path
 
-PROFILE = 'wiki.config.json'
 ADDON_MANIFEST = 'wiki-pdlc-version.json'
 DECISION_NAME = r'^\d{4}-(?:0[1-9]|1[0-2])-[a-z0-9]+(?:-[a-z0-9]+)*\.md$'
 WINDOWS_ABSOLUTE = re.compile(r'^[A-Za-z]:[\\/]')
@@ -29,20 +29,6 @@ LAYER_DEFAULTS = {'domains': 'domains', 'views': 'views', 'decisions': 'decision
 DEFAULT_VIEWS = ('product', 'discovery', 'experience', 'engineering',
                  'go-to-market', 'operations', 'measurement')
 DEFAULT_STATUSES = ('proposed', 'accepted', 'rejected', 'superseded')
-ALLOWED = {'corpus_root', 'openspec_root', 'documents', 'layers', 'views',
-           'decision_name_pattern', 'decision_statuses'}
-# Fields of the 0.1.0 profile. Each one names what replaces it.
-REMOVED = {
-    'raw_root': 'корпус — каталог с соседними raw/ и knowledge/; задайте его в corpus_root',
-    'knowledge_root': 'корпус — каталог с соседними raw/ и knowledge/; задайте его в corpus_root',
-    'raw_categories': 'раскладку raw/sources/ и raw/research/ задаёт базовый набор',
-    'scan_files': 'набор проверяемых файлов задаёт базовый набор',
-    'glossary_sort': 'порядок записей глоссария проверяет агент по правилам базового набора',
-    'project_name': 'имя проекта задают инструкции проекта',
-    'context': 'предметный контекст задают инструкции проекта',
-    'language': 'язык задают запрос и инструкции проекта',
-}
-REMOVED_DOCUMENTS = ('schema', 'index', 'glossary', 'log')
 
 
 @dataclass(frozen=True)

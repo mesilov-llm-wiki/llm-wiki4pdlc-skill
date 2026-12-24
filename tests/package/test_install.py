@@ -346,7 +346,8 @@ class KitIntegrityTest(InstallCase):
     def test_incomplete_kit_is_rejected_before_any_write(self):
         kit = self.copy_kit('incomplete kit')
         before = snapshot(self.root)
-        for name in ('bin/wiki-pdlc/base.json', 'bin/wiki-pdlc/_pdlc_profile.py',
+        for name in ('bin/wiki-pdlc/base.json', 'bin/wiki-pdlc/_pdlc_fields.py',
+                     'bin/wiki-pdlc/_pdlc_profile.py',
                      'bin/wiki-pdlc/_pdlc_trace.py', 'bin/wiki-pdlc/_pdlc_doctor.py',
                      'bin/wiki-pdlc/_pdlc_forge.py', 'bin/wiki-pdlc/_pdlc_update.py',
                      'bin/wiki-pdlc/lint', 'bin/wiki-pdlc/trace', 'bin/wiki-pdlc/doctor',
@@ -460,7 +461,17 @@ class ProjectFilesTest(InstallCase):
         self.assertTrue(schema.read_text().endswith('Свои правила проекта.\n'))
         self.assertEqual(json.loads((self.root / 'wiki.config.json').read_text()), profile)
         before = snapshot(self.root)
-        self.assert_refused(self.install('--init-wiki'), 'wiki.config.json', before=before)
+        result = self.install('--init-wiki')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('Профиль сохранён: wiki.config.json', result.stdout)
+        self.assertEqual(snapshot(self.root), before)
+
+    def test_profile_symlink_is_rejected_before_any_write(self):
+        outside = self.temporary / 'profile.json'
+        outside.write_text('{}')
+        (self.root / 'wiki.config.json').symlink_to(outside)
+        before = snapshot(self.root)
+        self.assert_refused(self.install('--init-wiki'), 'symlink', before=before)
 
     def test_conflict_refuses_entire_install_and_preserves_project(self):
         entry = self.root / 'bin/wiki-pdlc/lint'
