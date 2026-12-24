@@ -1,0 +1,4 @@
+interface:
+  display_name: "Wiki PDLC"
+  short_description: "Слои, линзы, решения и трассировка поверх llm-wiki"
+  default_prompt: "Используй $wiki-pdlc, чтобы применить правила надстройки PDLC к текущей процедуре wiki."

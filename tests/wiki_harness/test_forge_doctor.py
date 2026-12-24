@@ -6,13 +6,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-from tests.wiki_harness.test_cli import BIN_DIR, WikiCliTestCase
+from tests.support import PdlcCliTestCase
 
 
 GIT = shutil.which("git")
 
 
-class ForgeDoctorTest(WikiCliTestCase):
+class ForgeDoctorTest(PdlcCliTestCase):
     def setUp(self):
         super().setUp()
         self.root = self.root.resolve()
@@ -30,6 +30,17 @@ class ForgeDoctorTest(WikiCliTestCase):
         self.git("init", "-q")
         self.write("knowledge/SCHEMA.md", "# Schema\n")
         self.write("knowledge/index.md", "# Index\n")
+
+    def corpus(self, project):
+        """Give another checkout both kits and a minimal corpus."""
+        for name in ("bin", ".agents"):
+            shutil.copytree(self.root / name, project / name, symlinks=True)
+        for name in ("skill-version.json", "wiki-pdlc-version.json"):
+            shutil.copy2(self.root / name, project / name)
+        for directory in ("knowledge", "raw"):
+            (project / directory).mkdir()
+        (project / "knowledge/SCHEMA.md").write_text("# Schema\n")
+        (project / "knowledge/index.md").write_text("# Index\n")
 
     def git(self, *args, root=None):
         result = subprocess.run([GIT, *args], cwd=root or self.root, env=self.env,
@@ -85,7 +96,7 @@ print(json.dumps(value))
         return responses
 
     def doctor(self, *args, cwd=None, json_output=True):
-        return subprocess.run([sys.executable, str(BIN_DIR / "doctor"), *args,
+        return subprocess.run([sys.executable, str(self.root / "bin/wiki-pdlc/doctor"), *args,
                                *(["--json"] if json_output else [])],
                               cwd=cwd or self.root, env=self.env, capture_output=True, text=True)
 
@@ -203,10 +214,7 @@ print(json.dumps(value))
         self.client()
         child = self.root / "child"
         child.mkdir()
-        for directory in ("knowledge", "raw"):
-            (child / directory).mkdir()
-        (child / "knowledge/SCHEMA.md").write_text("# Schema\n")
-        (child / "knowledge/index.md").write_text("# Index\n")
+        self.corpus(child)
         self.assertEqual(self.report("--project", str(child))["forge.target"]["status"], "warning")
         self.assertEqual(self.calls(), [])
 
@@ -215,10 +223,7 @@ print(json.dumps(value))
         self.git("-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "--allow-empty", "-m", "Fixture")
         worktree = self.root.parent / "linked"
         self.git("worktree", "add", "--detach", str(worktree))
-        for directory in ("knowledge", "raw"):
-            (worktree / directory).mkdir()
-        (worktree / "knowledge/SCHEMA.md").write_text("# Schema\n")
-        (worktree / "knowledge/index.md").write_text("# Index\n")
+        self.corpus(worktree)
         self.client()
         self.assertTrue((worktree / ".git").is_file())
         target = self.report("--project", str(worktree))["forge.target"]
@@ -544,10 +549,7 @@ print(json.dumps(value))
         worktree = self.root.parent / "linked"
         self.git("worktree", "add", "--detach", str(worktree))
         self.git("config", "--worktree", "remote.origin.url", "git@github.com:team/demo.git", root=worktree)
-        for directory in ("knowledge", "raw"):
-            (worktree / directory).mkdir()
-        (worktree / "knowledge/SCHEMA.md").write_text("# Schema\n")
-        (worktree / "knowledge/index.md").write_text("# Index\n")
+        self.corpus(worktree)
         self.client()
         target = self.report("--project", str(worktree))["forge.target"]
         self.assertEqual(target["status"], "ok")

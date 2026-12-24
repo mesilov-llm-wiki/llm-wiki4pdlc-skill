@@ -1,6 +1,6 @@
 ---
 name: pdlc-wiki-maintainer
-description: "Use when maintaining the pdlc-llm-wiki4sdlc-skill repository: handling change requests, reviewing GitHub pull requests, updating its changelog, or preparing releases and milestones."
+description: "Use when maintaining the llm-wiki4pdlc-skill repository: handling change requests, reviewing GitHub pull requests, updating its changelog, or preparing releases and milestones."
 license: MIT
 ---
 
@@ -23,12 +23,20 @@ remote и актуальные ветки. Сохраняй чужие tracked, 
 в коммит включай только свой scope. Для изоляции используй отдельный worktree,
 если текущий checkout содержит несвязанные изменения.
 
-- `skills/wiki-*/SKILL.md` — восемь устанавливаемых wiki-навыков.
-- `skills/wiki-query/references/` — общий контракт и настраиваемый профиль.
-- `bin/wiki/` — CLI; `scripts/install.py` — установка; `templates/wiki/` —
-  нейтральные данные начального корпуса, а не правила для текущей работы.
-- Изменение профиля требует согласовать CLI, контракт, `profile.md` и тесты.
+- Репозиторий — надстройка над llm-wiki-skill. Общий контракт, навыки
+  `wiki-query`, `wiki-ingest`, `wiki-research`, `wiki-update`, `wiki-lint` и
+  `bin/wiki/` принадлежат базовому набору; их копий здесь нет. Недостающее
+  в базовом наборе оформляй как issue в его репозитории, а не копируй сюда.
+- `skills/wiki-*/SKILL.md` — три устанавливаемых навыка: `wiki-pdlc`,
+  `wiki-decide`, `wiki-audit`.
+- `skills/wiki-pdlc/references/` — правила PDLC, трассировка и настраиваемый профиль.
+- `bin/wiki-pdlc/` — CLI; `bin/wiki-pdlc/base.json` — минимальная версия
+  базового набора; `scripts/install.py` — установка; `templates/wiki/` —
+  профиль и раздел схемы для целевого проекта, а не правила для текущей работы.
+- Изменение профиля требует согласовать CLI, `profile.md`, раздел схемы и тесты.
   OpenSpec подключается явно; обязательные внешние сервисы не добавляй.
+- Повышение минимальной версии базового набора — изменение совместимости:
+  назови его в changelog и проверь набор на этой версии.
 - Сохраняй provenance и видимость противоречий. Различай факт, гипотезу,
   решение, спецификацию, реализацию и подтверждённое выполнение.
 
@@ -92,14 +100,27 @@ git diff --check
 конец файла: обычный `git diff --check` их не видит. Перед коммитом проверь
 состав staged файлов и `git diff --cached --check`.
 
+Тесты ставят базовый набор и надстройку во временные проекты. Базовый набор
+берётся по тегу из `tests/support.py` и клонируется в `tests/.cache/`;
+`WIKI_BASE_REF` выбирает другой тег или ветку, `WIKI_BASE_KIT` — локальный
+checkout. Тесты перехода с 0.1.0 берут прежний комплект по тегу `0.1.0`
+или из `WIKI_LEGACY_KIT`. Без базового набора тесты падают с явным сообщением: не обходи это
+заглушками.
+
 Новый или изменённый навык проверь валидатором навыков, если он доступен,
 и сценариями принятия решений. Структурная проверка не доказывает качество
-инструкций. Установку проверяй только в отдельном временном проекте:
+инструкций. Установку проверяй только в отдельном временном проекте,
+где уже установлен llm-wiki-skill:
 
 ```bash
+python3 /path/to/llm-wiki-skill/scripts/install.py /path/to/temporary-project --init-wiki
 python3 scripts/install.py /path/to/temporary-project --init-wiki --dry-run
 python3 scripts/install.py /path/to/temporary-project --init-wiki
 ```
+
+После установки проверь, что команды базового набора (`bin/wiki/lint --dry-run`,
+`raw-lint`, `okf-lint`, `meta-lint`) не дают новых находок, а файлы базового
+набора не изменились.
 
 Для изменения устанавливаемых ресурсов проверь их наличие и работу CLI
 в целевом проекте. Для локального навыка проверь, что он туда не копируется.

@@ -1,4 +1,4 @@
-"""Updater acceptance tests; HTTP is the only mocked external boundary."""
+"""Updater of the add-on; HTTP is the only mocked external boundary."""
 import contextlib
 import importlib.util
 import io
@@ -13,10 +13,12 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
-ROOT = Path(__file__).resolve().parents[2]
+from tests.support import BASE_SKILLS, ROOT, copy_project
+
 OLD = '1' * 40
 NEW = '2' * 40
-RESOURCE = '.agents/skills/wiki-query/SKILL.md'
+RESOURCE = '.agents/skills/wiki-pdlc/SKILL.md'
+CLI = ROOT / 'bin/wiki-pdlc'
 
 
 def snapshot(root):
@@ -27,22 +29,20 @@ def snapshot(root):
 
 class UpdateTest(unittest.TestCase):
     def setUp(self):
-        self.assertTrue((ROOT / 'bin/wiki/_update.py').exists(), 'updater is not implemented')
-        sys.path.insert(0, str(ROOT / 'bin/wiki'))
-        self.addCleanup(lambda: sys.path.remove(str(ROOT / 'bin/wiki')))
-        spec = importlib.util.spec_from_file_location('wiki_updater_test', ROOT / 'bin/wiki/_update.py')
+        sys.path.insert(0, str(CLI))
+        self.addCleanup(lambda: sys.path.remove(str(CLI)))
+        spec = importlib.util.spec_from_file_location('wiki_pdlc_updater_test', CLI / '_pdlc_update.py')
         self.updater = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.updater)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name) / 'project'
-        self.root.mkdir()
-        run = subprocess.run([sys.executable, str(ROOT / 'scripts/install.py'),
-                              str(self.root), '--init-wiki', '--claude'],
-                             capture_output=True, text=True)
-        self.assertEqual(run.returncode, 0, run.stderr)
-        self.manifest = self.root / 'skill-version.json'
+        self.root = copy_project('corpus-claude', Path(self.temp.name).resolve() / 'project')
+        self.manifest = self.root / 'wiki-pdlc-version.json'
         data = json.loads(self.manifest.read_text())
+        # GitHub archives carry 644/755; make the fixture independent of the local umask.
+        for name, mode in data['modes'].items():
+            data['modes'][name] = 0o755 if mode & 0o111 else 0o644
+            (self.root / name).chmod(data['modes'][name])
         data.update(commit=OLD, version='v1.0.0', source_dirty=False)
         self.manifest.write_text(json.dumps(data))
         self.remote = Path(self.temp.name) / 'upstream'
@@ -50,7 +50,7 @@ class UpdateTest(unittest.TestCase):
         for directory in ('skills', 'bin'):
             shutil.copytree(ROOT / directory, self.remote / directory,
                             ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
-        self.skill = self.remote / 'skills/wiki-query/SKILL.md'
+        self.skill = self.remote / 'skills/wiki-pdlc/SKILL.md'
         self.skill.write_bytes(self.skill.read_bytes() + b'\nUpstream change.\n')
         self.commit = NEW
         self.version = 'v2.0.0'
@@ -79,14 +79,14 @@ class UpdateTest(unittest.TestCase):
             return io.BytesIO(self.archive())
         self.fail('unexpected HTTP request: ' + url)
 
-    def run_update(self, *args, answer=None, http=None, default_root=False):
+    def run_update(self, *args, answer=None, http=None, default_root=False, root=None):
         output, error = io.StringIO(), io.StringIO()
         stdin = io.StringIO(answer or '')
         with patch.object(stdin, 'isatty', return_value=answer is not None), \
              patch.object(sys, 'stdin', stdin), \
              patch.object(self.updater, 'urlopen', side_effect=http or self.http), \
              contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
-            code = self.updater.main([*([str(self.root)] if not default_root else []), *args])
+            code = self.updater.main([*([str(root or self.root)] if not default_root else []), *args])
         return code, output.getvalue(), error.getvalue()
 
     def test_check_reports_main_change_without_any_target_write(self):
@@ -161,7 +161,7 @@ class UpdateTest(unittest.TestCase):
         before = snapshot(self.root)
         code, output, error = self.run_update()
         self.assertEqual(code, 1, error)
-        self.assertIn('bin/wiki/update', output)
+        self.assertIn('bin/wiki-pdlc/update', output)
         self.assertEqual(snapshot(self.root), before)
 
     def test_decline_does_not_modify_project(self):
@@ -175,7 +175,7 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(code, 0, error)
         self.assertEqual((self.root / RESOURCE).read_bytes(), self.skill.read_bytes())
         self.assertEqual(json.loads(self.manifest.read_text())['commit'], NEW)
-        self.assertTrue((self.root / '.claude/skills/wiki-query').is_symlink())
+        self.assertTrue((self.root / '.claude/skills/wiki-pdlc').is_symlink())
 
     def test_force_updates_without_reading_stdin(self):
         with patch('builtins.input', side_effect=AssertionError('must not ask')):
@@ -206,16 +206,16 @@ class UpdateTest(unittest.TestCase):
         backups = list((self.root / '.wiki-kit-backups').iterdir())
         self.assertEqual(len(backups), 1)
         self.assertEqual((backups[0] / RESOURCE).read_text(), 'local skill\n')
-        self.assertEqual((backups[0] / 'skill-version.json').read_bytes(), old_manifest)
+        self.assertEqual((backups[0] / 'wiki-pdlc-version.json').read_bytes(), old_manifest)
         self.assertIn('.wiki-kit-backups', output)
 
     def test_permission_only_local_edit_blocks_normal_update(self):
-        entry = self.root / 'bin/wiki/status'
+        entry = self.root / 'bin/wiki-pdlc/status'
         entry.chmod(0o600)
         before = snapshot(self.root)
         code, _, error = self.run_update(answer='да\n')
         self.assertEqual(code, 2)
-        self.assertIn('bin/wiki/status', error)
+        self.assertIn('bin/wiki-pdlc/status', error)
         self.assertEqual(snapshot(self.root), before)
         self.assertFalse((self.root / '.wiki-kit-backups').exists())
 
@@ -228,33 +228,33 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(snapshot(self.root), before)
 
     def test_force_backs_up_locally_changed_permissions(self):
-        entry = self.root / 'bin/wiki/status'
+        entry = self.root / 'bin/wiki-pdlc/status'
         content = entry.read_bytes()
         entry.chmod(0o600)
         code, _, error = self.run_update('--force')
         self.assertEqual(code, 0, error)
-        backup = next((self.root / '.wiki-kit-backups').iterdir()) / 'bin/wiki/status'
+        backup = next((self.root / '.wiki-kit-backups').iterdir()) / 'bin/wiki-pdlc/status'
         self.assertEqual(backup.read_bytes(), content)
         self.assertEqual(backup.stat().st_mode & 0o7777, 0o600)
         self.assertEqual(entry.stat().st_mode & 0o7777, 0o755)
-        self.assertEqual(json.loads(self.manifest.read_text())['modes']['bin/wiki/status'], 0o755)
+        self.assertEqual(json.loads(self.manifest.read_text())['modes']['bin/wiki-pdlc/status'], 0o755)
 
     def test_clean_upstream_permission_change_is_allowed(self):
-        (self.remote / 'bin/wiki/status').chmod(0o644)
+        (self.remote / 'bin/wiki-pdlc/status').chmod(0o644)
         code, _, error = self.run_update(answer='да\n')
         self.assertEqual(code, 0, error)
-        self.assertEqual((self.root / 'bin/wiki/status').stat().st_mode & 0o7777, 0o644)
-        self.assertEqual(json.loads(self.manifest.read_text())['modes']['bin/wiki/status'], 0o644)
+        self.assertEqual((self.root / 'bin/wiki-pdlc/status').stat().st_mode & 0o7777, 0o644)
+        self.assertEqual(json.loads(self.manifest.read_text())['modes']['bin/wiki-pdlc/status'], 0o644)
 
     def test_legacy_manifest_without_modes_checks_permission_mismatch(self):
         data = json.loads(self.manifest.read_text())
         data.pop('modes', None)
         self.manifest.write_text(json.dumps(data))
-        (self.root / 'bin/wiki/status').chmod(0o600)
+        (self.root / 'bin/wiki-pdlc/status').chmod(0o600)
         before = snapshot(self.root)
         code, _, error = self.run_update(answer='да\n')
         self.assertEqual(code, 2)
-        self.assertIn('bin/wiki/status', error)
+        self.assertIn('bin/wiki-pdlc/status', error)
         self.assertEqual(snapshot(self.root), before)
 
     def test_legacy_manifest_without_modes_accepts_matching_permissions(self):
@@ -267,7 +267,7 @@ class UpdateTest(unittest.TestCase):
 
     def test_legacy_manifest_needs_force_to_delete_file_with_unknown_mode(self):
         import hashlib
-        name = 'bin/wiki/obsolete'
+        name = 'bin/wiki-pdlc/obsolete'
         entry = self.root / name
         entry.write_text('old managed\n')
         entry.chmod(0o600)
@@ -289,7 +289,7 @@ class UpdateTest(unittest.TestCase):
 
     def test_removed_file_with_locally_changed_permissions_blocks_update(self):
         import hashlib
-        name = 'bin/wiki/obsolete'
+        name = 'bin/wiki-pdlc/obsolete'
         entry = self.root / name
         entry.write_text('old managed\n')
         entry.chmod(0o644)
@@ -309,29 +309,29 @@ class UpdateTest(unittest.TestCase):
         (self.root / 'knowledge/domains').mkdir()
         (self.root / 'knowledge/domains/custom.md').write_text('authored knowledge\n')
         (self.root / 'AGENTS.md').write_text('project policy\n')
-        (self.root / 'bin/wiki/local-tool').write_text('project tool\n')
-        (self.root / '.agents/skills/wiki-query/local.md').write_text('custom skill reference\n')
+        (self.root / 'bin/wiki-pdlc/local-tool').write_text('project tool\n')
+        (self.root / '.agents/skills/wiki-pdlc/local.md').write_text('custom skill reference\n')
         excluded = ('wiki.config.json', 'knowledge/domains/custom.md', 'AGENTS.md',
-                    'bin/wiki/local-tool', '.agents/skills/wiki-query/local.md')
+                    'bin/wiki-pdlc/local-tool', '.agents/skills/wiki-pdlc/local.md')
         before = {name: (self.root / name).read_bytes() for name in excluded}
         code, _, error = self.run_update('--force')
         self.assertEqual(code, 0, error)
         self.assertEqual(before, {name: (self.root / name).read_bytes() for name in excluded})
 
     def test_added_and_removed_managed_files(self):
-        obsolete = self.root / 'bin/wiki/obsolete'
+        obsolete = self.root / 'bin/wiki-pdlc/obsolete'
         obsolete.write_text('old managed\n')
         data = json.loads(self.manifest.read_text())
         import hashlib
-        data['files']['bin/wiki/obsolete'] = hashlib.sha256(obsolete.read_bytes()).hexdigest()
-        data.setdefault('modes', {})['bin/wiki/obsolete'] = obsolete.stat().st_mode & 0o7777
+        data['files']['bin/wiki-pdlc/obsolete'] = hashlib.sha256(obsolete.read_bytes()).hexdigest()
+        data.setdefault('modes', {})['bin/wiki-pdlc/obsolete'] = obsolete.stat().st_mode & 0o7777
         self.manifest.write_text(json.dumps(data))
-        (self.remote / 'skills/wiki-query/references/new.md').write_text('new resource\n')
+        (self.remote / 'skills/wiki-pdlc/references/new.md').write_text('new resource\n')
         code, _, error = self.run_update('--force')
         self.assertEqual(code, 0, error)
         self.assertFalse(obsolete.exists())
-        self.assertTrue((self.root / '.agents/skills/wiki-query/references/new.md').is_file())
-        self.assertNotIn('bin/wiki/obsolete', json.loads(self.manifest.read_text())['files'])
+        self.assertTrue((self.root / '.agents/skills/wiki-pdlc/references/new.md').is_file())
+        self.assertNotIn('bin/wiki-pdlc/obsolete', json.loads(self.manifest.read_text())['files'])
 
     def test_bootstrap_without_manifest_reports_unknown_version(self):
         self.manifest.unlink()
@@ -397,11 +397,11 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(list(outside.iterdir()), [])
 
     def test_incomplete_archive_is_rejected_before_writes(self):
-        (self.remote / 'skills/wiki-query/references/contract.md').unlink()
+        (self.remote / 'skills/wiki-pdlc/references/profile.md').unlink()
         before = snapshot(self.root)
         code, _, error = self.run_update('--force')
         self.assertEqual(code, 2)
-        self.assertIn('Неполный комплект', error)
+        self.assertIn('Неполная надстройка', error)
         self.assertEqual(snapshot(self.root), before)
 
     def test_archive_traversal_is_rejected(self):
@@ -415,7 +415,7 @@ class UpdateTest(unittest.TestCase):
         self.assertFalse((Path(self.temp.name) / 'escape').exists())
 
     def test_archive_managed_symlink_is_rejected(self):
-        entry = tarfile.TarInfo('upstream-snapshot/skills/wiki-query/references/evil')
+        entry = tarfile.TarInfo('upstream-snapshot/skills/wiki-pdlc/references/evil')
         entry.type = tarfile.SYMTYPE
         entry.linkname = '/tmp/outside'
         self.extra = [(entry, None)]
@@ -441,7 +441,7 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
     def test_write_error_restores_pre_update_files(self):
-        (self.root / 'bin/wiki/status').chmod(0o600)
+        (self.root / 'bin/wiki-pdlc/status').chmod(0o600)
         before = snapshot(self.root)
         original = self.updater.atomic_write
         attempts = 0
@@ -459,9 +459,87 @@ class UpdateTest(unittest.TestCase):
 
     def test_installed_entrypoint_help_is_read_only_without_source_checkout(self):
         before = snapshot(self.root)
-        run = subprocess.run([sys.executable, str(self.root / 'bin/wiki/update'), '--help'],
+        run = subprocess.run([sys.executable, str(self.root / 'bin/wiki-pdlc/update'), '--help'],
                              cwd=self.root, capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn('--force', run.stdout)
         self.assertEqual(snapshot(self.root), before)
         self.assertFalse(list(self.root.rglob('__pycache__')))
+
+    def base_files(self):
+        """Everything the base kit owns in the project."""
+        prefixes = ('bin/wiki/', 'skill-version.json',
+                    *(f'.agents/skills/{name}/' for name in BASE_SKILLS))
+        return {name: state for name, state in snapshot(self.root).items()
+                if name.startswith(prefixes)}
+
+    def test_update_never_touches_base_kit_or_corpus(self):
+        (self.remote / 'bin/wiki-pdlc/status').write_bytes(
+            (self.remote / 'bin/wiki-pdlc/status').read_bytes() + b'\n# upstream\n')
+        kept = {name: state for name, state in snapshot(self.root).items()
+                if not name.startswith(('bin/wiki-pdlc/', '.agents/skills/wiki-pdlc/',
+                                        '.agents/skills/wiki-decide/', '.agents/skills/wiki-audit/'))
+                and name != 'wiki-pdlc-version.json'}
+        base = self.base_files()
+        self.assertGreater(len(base), 20)
+        code, _, error = self.run_update('--force')
+        self.assertEqual(code, 0, error)
+        after = snapshot(self.root)
+        self.assertEqual({name: after[name] for name in kept}, kept)
+        self.assertEqual(self.base_files(), base)
+        for name in BASE_SKILLS:
+            self.assertTrue((self.root / '.claude/skills' / name).is_symlink())
+
+    def test_revision_that_needs_newer_base_kit_is_refused_before_writes(self):
+        requirement = self.remote / 'bin/wiki-pdlc/base.json'
+        data = json.loads(requirement.read_text())
+        requirement.write_text(json.dumps({**data, 'min_version': '99.0.0'}))
+        base = self.root / 'skill-version.json'
+        base.write_text(json.dumps({**json.loads(base.read_text()), 'version': 'v0.4.3'}))
+        before = snapshot(self.root)
+        for arguments, answer in ((('--force',), None), ((), 'да\n')):
+            with self.subTest(arguments=arguments):
+                code, _, error = self.run_update(*arguments, answer=answer)
+                self.assertEqual(code, 2)
+                self.assertIn('ниже 99.0.0', error)
+                self.assertIn('bin/wiki/update', error)
+                self.assertEqual(snapshot(self.root), before)
+                self.assertFalse((self.root / '.wiki-kit-backups').exists())
+        code, output, error = self.run_update('--check', '--json')
+        self.assertEqual(code, 1, error)
+        self.assertTrue(json.loads(output)['update_available'])
+
+    def test_missing_base_kit_blocks_update_but_not_check(self):
+        (self.root / 'skill-version.json').unlink()
+        before = snapshot(self.root)
+        code, _, error = self.run_update('--force')
+        self.assertEqual(code, 2)
+        self.assertIn('llm-wiki-skill', error)
+        self.assertEqual(snapshot(self.root), before)
+        code, _, error = self.run_update('--check')
+        self.assertEqual(code, 1, error)
+
+    def test_malformed_base_requirement_is_rejected_before_writes(self):
+        (self.remote / 'bin/wiki-pdlc/base.json').write_text('{"min_version": "soon"}')
+        before = snapshot(self.root)
+        code, _, error = self.run_update('--force')
+        self.assertEqual(code, 2)
+        self.assertIn('base.json', error)
+        self.assertEqual(snapshot(self.root), before)
+
+    def test_unversioned_base_kit_does_not_block_update(self):
+        base = self.root / 'skill-version.json'
+        base.write_text(json.dumps({**json.loads(base.read_text()), 'version': None}))
+        code, _, error = self.run_update('--force')
+        self.assertEqual(code, 0, error)
+        self.assertEqual((self.root / RESOURCE).read_bytes(), self.skill.read_bytes())
+
+    def test_kit_checkout_is_not_updated_in_place(self):
+        kit = Path(self.temp.name) / 'kit'
+        for directory in ('scripts', 'skills'):
+            shutil.copytree(ROOT / directory, kit / directory,
+                            ignore=shutil.ignore_patterns('__pycache__'))
+        code, _, error = self.run_update('--check', root=kit)
+        self.assertEqual(code, 2)
+        self.assertIn('отдельном целевом проекте', error)
+        self.assertEqual(self.calls, [])
