@@ -1,9 +1,9 @@
 import json
 
-from tests.wiki_harness.test_cli import WikiCliTestCase
+from tests.support import PdlcCliTestCase
 
 
-class TraceTest(WikiCliTestCase):
+class TraceTest(PdlcCliTestCase):
     def setUp(self):
         super().setUp()
         self.write('wiki.config.json', json.dumps({'openspec_root': 'openspec'}))

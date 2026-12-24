@@ -5,15 +5,15 @@ import subprocess
 import sys
 from pathlib import Path
 
-from tests.wiki_harness.test_cli import BIN_DIR, WikiCliTestCase
+from tests.support import PdlcCliTestCase
 
 
-class DoctorTest(WikiCliTestCase):
+class DoctorTest(PdlcCliTestCase):
     def setUp(self):
         super().setUp()
-        self.home = self.root.parent / "home"
+        self.home = self.temporary / "home"
         self.home.mkdir()
-        self.tools = self.root.parent / "tools"
+        self.tools = self.temporary / "tools"
         self.tools.mkdir()
         self.env = {**os.environ, "HOME": str(self.home),
                     "CODEX_HOME": str(self.home / ".codex"),
@@ -23,7 +23,7 @@ class DoctorTest(WikiCliTestCase):
         self.write("knowledge/index.md", "# Index\n")
 
     def doctor(self, *args, cwd=None):
-        return subprocess.run([sys.executable, str(BIN_DIR / "doctor"), *args],
+        return subprocess.run([sys.executable, str(self.root / "bin/wiki-pdlc/doctor"), *args],
                               cwd=cwd or self.root, env=self.env,
                               capture_output=True, text=True)
 
@@ -54,6 +54,52 @@ class DoctorTest(WikiCliTestCase):
         self.cli()
         self.skill(self.root / ".agents/skills")
         self.skill(self.root / ".claude/skills")
+
+    def test_base_kit_and_schema_section_are_reported(self):
+        checks = self.report()
+        self.assertIn(checks["base.kit"]["status"], ("ok", "warning"))
+        self.assertEqual(checks["base.kit"]["min_version"], "0.4.2")
+        self.assertEqual(checks["schema.extension"]["status"], "warning")
+        self.assertIn("wiki-pdlc", checks["schema.extension"]["remedy"])
+        self.write("knowledge/SCHEMA.md", "# Schema\n\n## Расширение PDLC\n\nСм. навык wiki-pdlc.\n")
+        self.assertEqual(self.report()["schema.extension"]["status"], "ok")
+
+    def test_old_foreign_and_missing_base_kit_are_errors(self):
+        manifest = self.root / "skill-version.json"
+        original = json.loads(manifest.read_text())
+        for change, fragment in (({"version": "v0.3.9"}, "ниже 0.4.2"),
+                                 ({"repository": "someone/other-kit"}, "someone/other-kit")):
+            with self.subTest(change=change):
+                manifest.write_text(json.dumps({**original, **change}))
+                checks = self.report(code=1)
+                self.assertEqual(checks["base.kit"]["status"], "error")
+                self.assertIn(fragment, checks["base.kit"]["message"])
+                self.assertIn("remedy", checks["base.kit"])
+        manifest.write_text(json.dumps({**original, "version": "unknown"}))
+        self.assertEqual(self.report()["base.kit"]["status"], "warning")
+        manifest.write_text(json.dumps({**original, "version": "v0.4.2"}))
+        self.assertEqual(self.report()["base.kit"]["status"], "ok")
+        manifest.unlink()
+        checks = self.report(code=1)
+        self.assertEqual(checks["base.kit"]["status"], "error")
+        self.assertIn("llm-wiki-skill", checks["base.kit"]["message"])
+
+    def test_commands_stop_without_base_core(self):
+        shutil.rmtree(self.root / "bin/wiki")
+        for command in ("doctor", "lint", "status", "trace"):
+            with self.subTest(command=command):
+                run = self.run_cli(command)
+                self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
+                self.assertIn("llm-wiki-skill", run.stderr)
+                self.assertNotIn("Traceback", run.stderr)
+
+    def test_incompatible_base_core_is_named(self):
+        core = self.root / "bin/wiki/_core.py"
+        core.write_text("class WikiError(Exception):\n    pass\n")
+        run = self.run_cli("status")
+        self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
+        self.assertIn("несовместим", run.stderr)
+        self.assertIn("Finding", run.stderr)
 
     def test_optional_missing_openspec_does_not_block_wiki(self):
         checks = self.report()
@@ -130,7 +176,6 @@ class DoctorTest(WikiCliTestCase):
         self.profile(openspec_root="openspec")
         self.cli()
         directory = self.root / ".agents/skills"
-        directory.mkdir(parents=True)
         (directory / "openspec-explore").symlink_to("missing")
         checks = self.report("--tools", "codex", code=1)
         self.assertTrue(any("symlink" in check["message"] for check in checks.values()))
@@ -158,9 +203,10 @@ class DoctorTest(WikiCliTestCase):
         self.assertIn("wiki.config.json", checks["profile"]["path"])
 
     def test_unsafe_profile_paths_and_overlaps(self):
-        for config in ({"raw_root": "../escape"}, {"raw_root": "knowledge"},
+        for config in ({"corpus_root": "../escape"}, {"raw_root": "evidence"},
                        {"layers": {"views": "domains/nested"}},
-                       {"documents": {"schema": "/tmp/schema.md"}}):
+                       {"documents": {"synthesis": "/tmp/synthesis.md"}},
+                       {"documents": {"schema": "SCHEMA.md"}}):
             with self.subTest(config=config):
                 self.profile(**config)
                 self.assertEqual(self.report(code=2)["profile"]["status"], "error")
@@ -171,22 +217,28 @@ class DoctorTest(WikiCliTestCase):
         (self.root / "knowledge/SCHEMA.md").unlink()
         (self.root / "knowledge/domains").write_text("not a directory")
         checks = self.report(code=1)
-        self.assertEqual(checks["path.raw_root"]["status"], "error")
-        self.assertEqual(checks["path.documents.schema"]["status"], "error")
+        self.assertEqual(checks["path.raw"]["status"], "error")
+        self.assertEqual(checks["path.SCHEMA.md"]["status"], "error")
+        self.assertNotIn("schema.extension", checks)
         self.assertEqual(checks["path.layers.domains"]["status"], "error")
         self.assertEqual(checks["path.layers.views"]["status"], "skipped")
+        self.assertEqual(checks["path.documents.synthesis"]["status"], "skipped")
 
     def test_relocated_profile_disabled_docs_and_nested_worktree_cwd(self):
         (self.root / ".git").rmdir()
         (self.root / ".git").write_text("gitdir: /unused\n")
-        (self.root / "docs").mkdir()
-        (self.root / "raw").rename(self.root / "docs/evidence")
-        (self.root / "knowledge").rename(self.root / "docs/wiki")
-        self.profile(raw_root="docs/evidence", knowledge_root="docs/wiki",
+        (self.root / "docs/wiki").mkdir(parents=True)
+        (self.root / "raw").rename(self.root / "docs/wiki/raw")
+        (self.root / "knowledge").rename(self.root / "docs/wiki/knowledge")
+        self.write("docs/wiki/knowledge/ASSUMPTIONS.md", "# Допущения\n")
+        self.profile(corpus_root="docs/wiki",
                      documents={"synthesis": None}, layers={"views": "perspectives"})
-        checks = self.report(cwd=self.root / "docs/wiki")
+        checks = self.report(cwd=self.root / "docs/wiki/knowledge")
         self.assertEqual(checks["path.documents.synthesis"]["status"], "skipped")
-        self.assertTrue(checks["path.raw_root"]["path"].endswith("docs/evidence"))
+        self.assertEqual(checks["path.documents.synthesis"]["message"], "Путь отключён профилем")
+        self.assertEqual(checks["path.documents.assumptions"]["status"], "ok")
+        self.assertTrue(checks["path.raw"]["path"].endswith("docs/wiki/raw"))
+        self.assertTrue(checks["path.corpus_root"]["path"].endswith("docs/wiki"))
         run = self.doctor("--project", str(self.root), "--json", cwd=self.home)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertEqual(json.loads(run.stdout)["project"], str(self.root.resolve()))
@@ -199,7 +251,7 @@ class DoctorTest(WikiCliTestCase):
         after = {p.relative_to(self.root): (p.read_bytes(), p.stat().st_mtime_ns)
                  for p in self.root.rglob("*") if p.is_file()}
         self.assertEqual(before, after)
-        self.assertFalse(any(BIN_DIR.glob("__pycache__/_doctor*.pyc")))
+        self.assertFalse(list(self.root.rglob("__pycache__")))
 
     def test_invalid_arguments_and_missing_project(self):
         for args in (("--tools", "other"), ("--tools", ""), ("--timeout", "0"),
@@ -240,7 +292,7 @@ class DoctorTest(WikiCliTestCase):
         outside = self.root.parent / "config.json"
         outside.write_text("{broken")
         (self.root / "wiki.config.json").symlink_to(outside)
-        self.assertIn("repository", self.report(code=2)["profile"]["message"])
+        self.assertIn("за границу проекта", self.report(code=2)["profile"]["message"])
 
     def test_cli_exists_but_is_not_executable(self):
         self.profile(openspec_root="openspec")
