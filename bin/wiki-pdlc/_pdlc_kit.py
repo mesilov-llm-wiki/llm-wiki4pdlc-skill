@@ -61,8 +61,9 @@ def required_resources():
     required.extend(Path('skills/wiki-pdlc/references') / name for name in (
         'pdlc.md', 'profile.md', 'traceability.md'))
     required.extend(Path(CLI) / name for name in (
-        'base.json', '_pdlc_base.py', '_pdlc_entry.py', '_pdlc_profile.py', '_pdlc_lint.py',
-        '_pdlc_trace.py', '_pdlc_doctor.py', '_pdlc_forge.py', '_pdlc_kit.py', '_pdlc_update.py',
+        'base.json', '_pdlc_base.py', '_pdlc_entry.py', '_pdlc_fields.py', '_pdlc_profile.py',
+        '_pdlc_lint.py', '_pdlc_trace.py', '_pdlc_doctor.py', '_pdlc_forge.py', '_pdlc_kit.py',
+        '_pdlc_update.py',
         'lint', 'status', 'trace', 'doctor', 'update'))
     return required
 

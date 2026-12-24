@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        base: [v0.4.2, main]
+        base: [v0.4.3, main]
     continue-on-error: ${{ matrix.base == 'main' }}
     runs-on: ubuntu-latest
     env:

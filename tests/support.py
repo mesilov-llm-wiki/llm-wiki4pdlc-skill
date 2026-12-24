@@ -4,7 +4,8 @@ The add-on never runs without llm-wiki-skill, so every test works in a
 project where the base kit is installed by its own installer. The base kit
 is taken from WIKI_BASE_KIT (a local checkout) or cloned once at
 WIKI_BASE_REF into tests/.cache/. There is no fallback: without the base kit
-the suite fails with an explicit message.
+the suite fails with an explicit message. Migration tests take the standalone
+kit 0.1.0 the same way: WIKI_LEGACY_KIT or a clone of its tag.
 """
 from __future__ import annotations
 
@@ -20,7 +21,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE_URL = 'https://github.com/mesilov-llm-wiki/llm-wiki-skill.git'
-BASE_REF = os.environ.get('WIKI_BASE_REF') or 'v0.4.2'
+BASE_REF = os.environ.get('WIKI_BASE_REF') or 'v0.4.3'
+LEGACY_URL = 'https://github.com/mesilov-llm-wiki/llm-wiki4pdlc-skill.git'
+LEGACY_TAG = '0.1.0'
 CACHE = ROOT / 'tests/.cache'
 ADDON_INSTALLER = ROOT / 'scripts/install.py'
 ADDON_SKILLS = ('wiki-audit', 'wiki-decide', 'wiki-pdlc')
@@ -48,6 +51,29 @@ def base_kit() -> Path:
         raise RuntimeError('Не удалось получить базовый набор llm-wiki-skill '
                            f'({BASE_REF}): {result.stderr.strip()}. Укажите локальный checkout '
                            'в WIKI_BASE_KIT.')
+    return path
+
+
+@functools.lru_cache(maxsize=None)
+def legacy_kit() -> Path:
+    """Return the sources of the standalone kit 0.1.0 for migration tests."""
+    local = os.environ.get('WIKI_LEGACY_KIT')
+    if local:
+        path = Path(local).resolve()
+        if not (path / 'bin/wiki/_kit.py').is_file():
+            raise RuntimeError(f'WIKI_LEGACY_KIT не указывает на комплект 0.1.0: {path}')
+        return path
+    path = CACHE / ('llm-wiki4pdlc-skill-' + LEGACY_TAG)
+    if (path / 'bin/wiki/_kit.py').is_file():
+        return path
+    shutil.rmtree(path, ignore_errors=True)
+    CACHE.mkdir(parents=True, exist_ok=True)
+    result = subprocess.run(['git', 'clone', '--quiet', '--depth', '1', '--branch', LEGACY_TAG,
+                             LEGACY_URL, str(path)], capture_output=True, text=True)
+    if result.returncode != 0:
+        shutil.rmtree(path, ignore_errors=True)
+        raise RuntimeError(f'Не удалось получить комплект {LEGACY_TAG}: {result.stderr.strip()}. '
+                           'Укажите его checkout в WIKI_LEGACY_KIT.')
     return path
 
 

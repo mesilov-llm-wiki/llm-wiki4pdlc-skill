@@ -495,7 +495,7 @@ class UpdateTest(unittest.TestCase):
         data = json.loads(requirement.read_text())
         requirement.write_text(json.dumps({**data, 'min_version': '99.0.0'}))
         base = self.root / 'skill-version.json'
-        base.write_text(json.dumps({**json.loads(base.read_text()), 'version': 'v0.4.2'}))
+        base.write_text(json.dumps({**json.loads(base.read_text()), 'version': 'v0.4.3'}))
         before = snapshot(self.root)
         for arguments, answer in ((('--force',), None), ((), 'да\n')):
             with self.subTest(arguments=arguments):
